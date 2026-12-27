@@ -3,7 +3,12 @@ spring:
   datasource:
     url: "jdbc:mysql://localhost:3306/jobhunter"
     username: root
-
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      repositories:
+        enabled: false
   jpa:
     hibernate:
       ddl-auto: update

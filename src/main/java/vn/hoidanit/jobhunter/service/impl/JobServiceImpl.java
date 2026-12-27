@@ -32,12 +32,12 @@ public class JobServiceImpl implements JobService {
 
     @Override
     public Job handleCreateJob(Job job) {
-        //check skill
+      
         if (job.getSkills() != null) {
             List<Skill> lstSkill = this.skillRepository.findByIdIn(job.getSkills().stream().map(Skill::getId).toList());
             job.setSkills(lstSkill);
         }
-        //checkcompany
+    
         if(job.getCompany() != null){
             Optional<Company> cOptional = this.companyRepository.findById(job.getId());
             cOptional.ifPresent(job::setCompany);
