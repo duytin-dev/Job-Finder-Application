@@ -1,5 +1,6 @@
 package vn.hoidanit.jobhunter.service.impl;
 
+import com.turkraft.springfilter.converter.FilterSpecification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -14,31 +15,35 @@ import vn.hoidanit.jobhunter.repository.CompanyRepository;
 import vn.hoidanit.jobhunter.repository.JobRepository;
 import vn.hoidanit.jobhunter.repository.SkillRepository;
 import vn.hoidanit.jobhunter.service.JobService;
+import vn.hoidanit.jobhunter.service.RedisService;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class JobServiceImpl implements JobService {
-    private JobRepository jobRepository;
-    private SkillRepository skillRepository;
-    private CompanyRepository companyRepository;
+    private final JobRepository jobRepository;
+    private final SkillRepository skillRepository;
+    private final CompanyRepository companyRepository;
+    private final RedisService redisService;
 
-    public JobServiceImpl(JobRepository jobRepository, SkillRepository skillRepository, CompanyRepository companyRepository) {
+    public JobServiceImpl(JobRepository jobRepository, SkillRepository skillRepository, CompanyRepository companyRepository, RedisService redisService) {
         this.jobRepository = jobRepository;
         this.skillRepository = skillRepository;
         this.companyRepository = companyRepository;
+        this.redisService = redisService;
     }
 
     @Override
     public Job handleCreateJob(Job job) {
-      
+
         if (job.getSkills() != null) {
             List<Skill> lstSkill = this.skillRepository.findByIdIn(job.getSkills().stream().map(Skill::getId).toList());
             job.setSkills(lstSkill);
         }
-    
-        if(job.getCompany() != null){
+
+        if (job.getCompany() != null) {
             Optional<Company> cOptional = this.companyRepository.findById(job.getId());
             cOptional.ifPresent(job::setCompany);
         }
@@ -123,6 +128,17 @@ public class JobServiceImpl implements JobService {
 
     @Override
     public ResultPaginationDTO handleGetAllJob(Specification<Job> spec, Pageable pageable) {
+
+
+        String cacheKey = "jobs:page:" + pageable.getPageNumber() + ":size:" + pageable.getPageSize();
+        boolean noFilter = spec == null || (spec instanceof FilterSpecification<?> filterSpec  && filterSpec.getFilter() == null);
+        boolean cacheable = noFilter && pageable.getSort().isUnsorted();
+        if (cacheable) {
+            ResultPaginationDTO cached = redisService.get(cacheKey, ResultPaginationDTO.class);
+            if (cached != null) {
+                return cached;
+            }
+        }
         Page<Job> pageJob = this.jobRepository.findAll(spec, pageable);
         ResultPaginationDTO.Meta meta = new ResultPaginationDTO.Meta();
         ResultPaginationDTO result = new ResultPaginationDTO();
@@ -135,7 +151,9 @@ public class JobServiceImpl implements JobService {
 
         result.setMeta(meta);
         result.setResult(pageJob.getContent());
-
+        if(cacheable) {
+            redisService.set(cacheKey,result, Duration.ofMinutes(5));
+        }
         return result;
 
 

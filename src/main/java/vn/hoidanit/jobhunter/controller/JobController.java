@@ -14,6 +14,7 @@ import vn.hoidanit.jobhunter.domain.response.job.ResUpdateJobDTO;
 import vn.hoidanit.jobhunter.domain.response.ResultPaginationDTO;
 import vn.hoidanit.jobhunter.service.JobService;
 import vn.hoidanit.jobhunter.service.SkillService;
+
 import vn.hoidanit.jobhunter.utils.anotations.ApiMessage;
 import vn.hoidanit.jobhunter.utils.error.IdInvalidException;
 
@@ -21,12 +22,15 @@ import vn.hoidanit.jobhunter.utils.error.IdInvalidException;
 @Validated
 @RequestMapping("/api/v1")
 public class JobController {
-    private JobService jobService;
-    private SkillService skillService;
+    private final JobService jobService;
+    private final SkillService skillService;
+
+
 
     public JobController(JobService jobService, SkillService skillService) {
         this.jobService = jobService;
         this.skillService = skillService;
+
     }
 
     @PostMapping("/jobs")

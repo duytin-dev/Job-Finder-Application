@@ -1,9 +1,11 @@
 package vn.hoidanit.jobhunter.service.impl;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.turkraft.springfilter.converter.FilterSpecification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -16,15 +18,20 @@ import vn.hoidanit.jobhunter.domain.response.ResultPaginationDTO;
 import vn.hoidanit.jobhunter.repository.CompanyRepository;
 import vn.hoidanit.jobhunter.repository.UserRepository;
 import vn.hoidanit.jobhunter.service.CompanyService;
+import vn.hoidanit.jobhunter.service.RedisService;
+
+import javax.xml.transform.Result;
 
 @Service
 public class CompanyServiceImpl implements CompanyService {
     private final CompanyRepository companyRepository;
     private final UserRepository userRepository;
+    private final RedisService redisService;
 
-    public CompanyServiceImpl(CompanyRepository companyRepository, UserRepository userRepository) {
+    public CompanyServiceImpl(CompanyRepository companyRepository, UserRepository userRepository, RedisService redisService) {
         this.companyRepository = companyRepository;
         this.userRepository = userRepository;
+        this.redisService = redisService;
     }
 
     @Override
@@ -53,7 +60,16 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     public ResultPaginationDTO handleGetCompany(Specification<Company> spec, Pageable pageable) {
+        String cacheKey = "companys:page:" + pageable.getPageNumber() + ":size:" + pageable.getPageSize();
+        boolean noFilters = spec == null || (spec instanceof FilterSpecification<?> filterSpec && filterSpec.getFilter() == null);
+        boolean cacheable = noFilters && pageable.getSort().isUnsorted();
 
+            if(cacheable){
+                ResultPaginationDTO cached = redisService.get(cacheKey,ResultPaginationDTO.class);
+                if(cached != null) {
+                    return cached;
+                }
+            }
         Page<Company> pageCom = this.companyRepository.findAll(spec, pageable);
         ResultPaginationDTO.Meta meta = new ResultPaginationDTO.Meta();
         ResultPaginationDTO result = new ResultPaginationDTO();
@@ -75,7 +91,9 @@ public class CompanyServiceImpl implements CompanyService {
                         item.getCreatedAt(),
                         item.getUpdatedAt()))
                 .collect(Collectors.toList()));
-
+       if(cacheable) {
+           redisService.set(cacheKey,result, Duration.ofMinutes(5));
+       }
         return result;
     }
 
